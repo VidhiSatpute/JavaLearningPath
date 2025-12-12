@@ -1,0 +1,1 @@
+EXEC VRS.UpdateVehicleStatus(1, 'RENTED');
