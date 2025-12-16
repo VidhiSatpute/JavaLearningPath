@@ -7,6 +7,9 @@ import com.example.demo.repository.CustomerRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 
 @Service
 @Transactional
@@ -19,6 +22,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @CacheEvict(value = "customers", key = "#result.id", condition = "#result != null")
     public Customer createCustomer(Customer customer) {
         if (customerRepository.existsByEmail(customer.getEmail())) {
             throw new BadRequestException("Customer with email " +
@@ -28,11 +32,13 @@ public class CustomerServiceImpl implements CustomerService {
             throw new BadRequestException("Customer with driving license number " +
                     customer.getDrivingLicenseNumber() + " already exists");
         }
-        return customerRepository.save(customer);
+        Customer saved = customerRepository.save(customer);
+        return saved;
     }
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "customers", key = "#id")
     public Customer getCustomerById(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", id));
@@ -65,12 +71,19 @@ public class CustomerServiceImpl implements CustomerService {
         existingCustomer.setDrivingLicenseNumber(customer.getDrivingLicenseNumber());
         existingCustomer.setLicenseExpiryDate(customer.getLicenseExpiryDate());
 
-        return customerRepository.save(existingCustomer);
+        Customer updated = customerRepository.save(existingCustomer);
+        return updated;
     }
 
     @Override
     public void deleteCustomer(Long id) {
         Customer customer = getCustomerById(id);
         customerRepository.delete(customer);
+    }
+
+    // Evict cache after deletion
+    @CacheEvict(value = "customers", key = "#id")
+    public void evictCustomerCache(Long id) {
+        // This method is intentionally left blank. It triggers cache eviction.
     }
 }
